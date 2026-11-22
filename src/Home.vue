@@ -3,11 +3,34 @@ import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import TextComponent from './components/TextComponent.vue'
+import { savePdf } from './pdfStorage'
 
 const router = useRouter()
 //const DEFAULT_TEXT = 'is that MY handsome, elegant, intelligent, charming, kind, thoughtful, strong, courageous, creative, brilliant, gentle, humble, generous, passionate, wise, funny, loyal, dependable, graceful, radiant, calm, confident, warm, compassionate, witty, adventurous, respectful, sincere, magnetic, bold, articulate, empathetic, inspiring, honest, patient, powerful, attentive, uplifting, classy, friendly, reliable, ambitious, intuitive, talented, supportive, grounded, determined, charismatic, extraordinary, trustworthy, noble, dignified, perceptive, innovative, refined, considerate, balanced, open-minded, composed, imaginative, mindful, optimistic, virtuous, noble-hearted, well-spoken, quick-witted, deep, philosophical, fearless, affectionate, expressive, emotionally intelligent, resourceful, delightful, fascinating, sharp, selfless, driven, assertive, authentic, vibrant, playful, observant, skillful, generous-spirited, practical, comforting, brave, wise-hearted, enthusiastic, dependable, tactful, enduring, discreet, well-mannered, composed, mature, tasteful, joyful, understanding, genuine, brilliant-minded, encouraging, well-rounded, magnetic, dynamic, radiant, radiant-spirited, soulful, radiant-hearted, insightful, creative-souled, justice-minded, reliable-hearted, tender, uplifting-minded, persevering, devoted, angelic, down-to-earth, golden-hearted, gentle-spirited, clever, courageous-hearted, courteous, harmonious, loyal-minded, beautiful-souled, easygoing, sincere-hearted, respectful-minded, comforting-voiced, confident-minded, emotionally strong, respectful-souled, imaginative-hearted, protective, noble-minded, confident-souled, wise-eyed, loving, serene, magnetic-souled, expressive-eyed, brilliant-hearted, inspiring-minded, unforgettable, glorious, elegant, intelligent, charming, kind, thoughtful, strong, courageous, creative, brilliant, gentle, generous, passionate, funny, loyal, dependable, graceful, radiant, calm, confident, warm, witty, yeraly baimagambetov from almaty kazakhstan??';
 const text = ref('');
 const hasText = computed(() => text.value.trim().length > 0)
+const fileInput = ref<HTMLInputElement | null>(null)
+//File gets saved to selectedFile
+const selectedFile = ref<File | null>(null)
+
+function openFilePicker() {
+  fileInput.value?.click()
+}
+
+async function handleFileChange(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+
+  if (!file) return
+
+  const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
+  selectedFile.value = isPdf ? file : null
+  if (selectedFile.value != null) {
+    await savePdf(selectedFile.value)
+    text.value = "Test text";
+    goToFlasher();
+  }
+}
 
 function goToFlasher() {
   localStorage.setItem('text', JSON.stringify(text.value));
@@ -21,11 +44,18 @@ function goToFlasher() {
     <h1>Read boring text faster</h1>
     <div class="upload-block">
       <div class="upload-file">
-        <button>
+        <input
+          ref="fileInput"
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          @change="handleFileChange"
+        />
+        <button type="button" @click="openFilePicker">
           Upload
           <fa-icon icon="fa-solid fa-upload" />
         </button>
-        <p>A PDF File</p>
+        <p class="upload-file-text">A PDF File</p>
       </div>
       <p>Or</p>
       <TextComponent
@@ -35,7 +65,8 @@ function goToFlasher() {
         @click="goToFlasher"
         class="flasher-button"
         :disabled="!hasText"
-      >Start Flasher</button>
+      >Start Flasher
+    </button>
     </div>
   </main>
 </template>
@@ -111,7 +142,9 @@ p{
   background-color: rgba(153, 57, 46, 0.811);
 }
 .upload-file p{
-  margin-left: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .flasher-button{
   background-color: rgba(46, 153, 134, 1);

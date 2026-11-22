@@ -10,9 +10,9 @@ const text = defineModel("word", {
 const currentWord = computed(() => text.value ?? '')
 const fontSize = computed(() => {
   const size = 'Math.clamp(2em, 5vw, 10em)';
-  if(currentWord.value.length > 35)
+  if(currentWord.value.length > 16)
   {
-    return (5/(currentWord.value.length/35))+`vw`;
+    return (5/(currentWord.value.length/16))+`vw`;
   }
   else
   {
@@ -57,18 +57,18 @@ const rightSide = computed(() => {
 .line{
   display: flex;
   width: auto;
-  height: 8vh;
+  height: 6vh;
   position: absolute;
-  top: 30vh;
+  transform: translateY(10vh);
   border-left: 1vh solid rgba(54, 54, 54, 1);
 }
 
 .line2{
   display: flex;
   width: auto;
-  height: 7vh;
+  height: 6vh;
   position: absolute;
-  bottom: 44vh;
+  transform: translateY(-10vh);
   border-left: 1vh solid rgba(54, 54, 54, 1);
 }
 
@@ -92,9 +92,9 @@ span {
   margin-top: 30vh;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
-  width: 140vw;
+  width: 140%;
   height:25vh;
-  margin-left: -40vw;
+  margin-left: -40%;
   border-top: 1vh solid rgba(54, 54, 54, 1);
   border-bottom: 1vh solid rgba(54, 54, 54, 1);
 }
