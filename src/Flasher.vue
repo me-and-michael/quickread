@@ -1,17 +1,18 @@
+<!-- eslint-disable vue/multi-word-component-names -->
 <script setup lang="ts">
 import WordComponent from './components/WordComponent.vue'
 import ControlsComponent from './components/ControlsComponent.vue'
-import { computed, ref, onMounted, watch} from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 
-const DEFAULT_INTERVAL = 100;
-const text = ref('');
-const savedData = localStorage.getItem('text');
-if (savedData) {
-  text.value = JSON.parse(savedData);
-}
+const DEFAULT_INTERVAL = 100
+const props = withDefaults(
+  defineProps<{
+    text?: string
+  }>(),
+  { text: '' },
+)
 
-
-function PUNCTUATION_DELAY_MULTIPLIER(char : string | undefined) {
+function PUNCTUATION_DELAY_MULTIPLIER(char: string | undefined) {
   switch (char) {
     case "." : return 2;
     case "," : return 1.5;
@@ -25,44 +26,50 @@ function PUNCTUATION_DELAY_MULTIPLIER(char : string | undefined) {
   }
 }
 
-const words = computed(() : string[] => text.value.split(/[ \n]/).filter((x) => x !== ""));
-const wordCount = computed(() => words.value.length);
+const words = computed<string[]>(() =>
+  props.text
+    .split(/[ \n]/)
+    .map((word) => word.trim())
+    .filter((word) => word.length > 0),
+)
+const wordCount = computed(() => words.value.length)
 
-function getWordAtIndex(index : number) : string {
-  if (index >= wordCount.value) throw "index out of bound"
-  const word = words.value[index];
-  if (typeof word === "undefined") throw "undefined at index "+index.toString();
-
-  return word
+function getWordAtIndex(index: number): string {
+  return words.value[index] ?? ''
 }
 
-const longestWordLen = ref(1);
-const shortestWordLen = ref(1);
-async function updateWordLengths() {
-  let longest = 0;
-  let shortest = 100000000;
+const longestWordLen = ref(1)
+const shortestWordLen = ref(1)
+function updateWordLengths() {
+  let longest = 0
+  let shortest = Number.POSITIVE_INFINITY
 
-  for (let i = 0; i < wordCount.value; i++) {
-    const currentLength : number = getWordAtIndex(i).length; // not safe, but words array construction should ensure
-    if (longest < currentLength) longest = currentLength;
-    if (shortest > currentLength) shortest = currentLength;
+  for (const word of words.value) {
+    if (longest < word.length) longest = word.length
+    if (shortest > word.length) shortest = word.length
   }
-  longestWordLen.value = longest;
-  shortestWordLen.value = shortest;
-  console.log(longest, shortest);
+
+  longestWordLen.value = longest || 1
+  shortestWordLen.value = shortest === Number.POSITIVE_INFINITY ? 1 : shortest
 }
-watch(words, updateWordLengths);
-onMounted(updateWordLengths);
 
 const wordIndex = ref(0)
-const currentWord = computed(() : string => getWordAtIndex(wordIndex.value) || "Invalid word index/ words.")
 const playing = ref(false)
+const currentWord = computed<string>(() => getWordAtIndex(wordIndex.value))
 
+watch(words, () => {
+  wordIndex.value = 0
+  playing.value = false
+  updateWordLengths()
+})
+onMounted(updateWordLengths)
 
 const wpm = ref(DEFAULT_INTERVAL)
 const interval = computed(() : number => {
+  if (wordCount.value === 0) return DEFAULT_INTERVAL
+
   if (wpm.value > 0) {
-    const lastChar = currentWord.value.at(-1);
+    const lastChar = currentWord.value[currentWord.value.length - 1]
     const punctDelayMult : number = PUNCTUATION_DELAY_MULTIPLIER(lastChar);
     const wordLengthMult = longestWordLen.value !== shortestWordLen.value ? (((currentWord.value.length - shortestWordLen.value)/(longestWordLen.value - shortestWordLen.value))) : 1
     const rampUpMult = 2 - Math.min(1, (4*wordIndex.value)/wordCount.value);
@@ -80,8 +87,7 @@ function startLoop() {
       playing.value = false;
       return;
     }
-    console.log(interval.value)
-    wordIndex.value++;
+    wordIndex.value++
     setTimeout(nextWord, interval.value)
   }
   setTimeout(nextWord, interval.value)
@@ -91,18 +97,20 @@ function changeWPM(newWPM: number) {
   wpm.value = newWPM;
 }
 
-function changeIndex(newIndex : number) {
-  if (newIndex < 0 || newIndex >= wordCount.value) return;
-  wordIndex.value = newIndex;
-}
-
-function stop() {
-  playing.value = false
+function changeIndex(newIndex: number) {
+  if (newIndex < 0 || newIndex >= wordCount.value) return
+  wordIndex.value = newIndex
 }
 
 function startstop() {
+  if (wordCount.value === 0) return
+
+  if (!playing.value && wordIndex.value >= wordCount.value - 1) {
+    wordIndex.value = 0
+  }
+
   playing.value = !playing.value
-  if (playing.value) startLoop();
+  if (playing.value) startLoop()
 }
 
 function backwards() {

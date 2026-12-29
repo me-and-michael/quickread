@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
-import { createRouter } from 'vue-router'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()

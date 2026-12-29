@@ -1,17 +1,20 @@
+<!-- eslint-disable vue/multi-word-component-names -->
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import TextComponent from './components/TextComponent.vue'
-import { savePdf } from './pdfStorage'
+import { clearText, saveText } from './contentStorage'
+import { clearPdf, savePdf } from './pdfStorage'
+import { extractPdfText } from './pdfText'
 
 const router = useRouter()
 //const DEFAULT_TEXT = 'is that MY handsome, elegant, intelligent, charming, kind, thoughtful, strong, courageous, creative, brilliant, gentle, humble, generous, passionate, wise, funny, loyal, dependable, graceful, radiant, calm, confident, warm, compassionate, witty, adventurous, respectful, sincere, magnetic, bold, articulate, empathetic, inspiring, honest, patient, powerful, attentive, uplifting, classy, friendly, reliable, ambitious, intuitive, talented, supportive, grounded, determined, charismatic, extraordinary, trustworthy, noble, dignified, perceptive, innovative, refined, considerate, balanced, open-minded, composed, imaginative, mindful, optimistic, virtuous, noble-hearted, well-spoken, quick-witted, deep, philosophical, fearless, affectionate, expressive, emotionally intelligent, resourceful, delightful, fascinating, sharp, selfless, driven, assertive, authentic, vibrant, playful, observant, skillful, generous-spirited, practical, comforting, brave, wise-hearted, enthusiastic, dependable, tactful, enduring, discreet, well-mannered, composed, mature, tasteful, joyful, understanding, genuine, brilliant-minded, encouraging, well-rounded, magnetic, dynamic, radiant, radiant-spirited, soulful, radiant-hearted, insightful, creative-souled, justice-minded, reliable-hearted, tender, uplifting-minded, persevering, devoted, angelic, down-to-earth, golden-hearted, gentle-spirited, clever, courageous-hearted, courteous, harmonious, loyal-minded, beautiful-souled, easygoing, sincere-hearted, respectful-minded, comforting-voiced, confident-minded, emotionally strong, respectful-souled, imaginative-hearted, protective, noble-minded, confident-souled, wise-eyed, loving, serene, magnetic-souled, expressive-eyed, brilliant-hearted, inspiring-minded, unforgettable, glorious, elegant, intelligent, charming, kind, thoughtful, strong, courageous, creative, brilliant, gentle, generous, passionate, funny, loyal, dependable, graceful, radiant, calm, confident, warm, witty, yeraly baimagambetov from almaty kazakhstan??';
-const text = ref('');
+const text = ref('')
 const hasText = computed(() => text.value.trim().length > 0)
 const fileInput = ref<HTMLInputElement | null>(null)
-//File gets saved to selectedFile
-const selectedFile = ref<File | null>(null)
+const isSaving = ref(false)
+const uploadError = ref('')
 
 function openFilePicker() {
   fileInput.value?.click()
@@ -24,17 +27,52 @@ async function handleFileChange(event: Event) {
   if (!file) return
 
   const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
-  selectedFile.value = isPdf ? file : null
-  if (selectedFile.value != null) {
-    await savePdf(selectedFile.value)
-    text.value = "Test text";
-    goToFlasher();
+  if (!isPdf) {
+    uploadError.value = 'Please choose a PDF file.'
+    input.value = ''
+    return
+  }
+
+  isSaving.value = true
+  uploadError.value = ''
+
+  try {
+    let pdfText = ''
+    try {
+      pdfText = await extractPdfText(file)
+    } catch (error) {
+      // The PDF can still be stored and viewed even if its text cannot be extracted.
+      console.warn('Could not extract text from the selected PDF.', error)
+    }
+
+    await savePdf(file, pdfText)
+    clearText()
+    await router.push('/flasher')
+  } catch (error) {
+    console.error('Could not save the selected PDF.', error)
+    uploadError.value = 'The PDF could not be saved. Please try again.'
+  } finally {
+    isSaving.value = false
+    input.value = ''
   }
 }
 
-function goToFlasher() {
-  localStorage.setItem('text', JSON.stringify(text.value));
-  router.push('/flasher')
+async function goToFlasher() {
+  if (!hasText.value || isSaving.value) return
+
+  isSaving.value = true
+  uploadError.value = ''
+
+  try {
+    await clearPdf()
+    saveText(text.value)
+    await router.push('/flasher')
+  } catch (error) {
+    console.error('Could not save the text.', error)
+    uploadError.value = 'The text could not be saved. Please try again.'
+  } finally {
+    isSaving.value = false
+  }
 }
 </script>
 <template>
@@ -51,12 +89,13 @@ function goToFlasher() {
           hidden
           @change="handleFileChange"
         />
-        <button type="button" @click="openFilePicker">
-          Upload
+        <button type="button" :disabled="isSaving" @click="openFilePicker">
+          {{ isSaving ? 'Saving…' : 'Upload' }}
           <fa-icon icon="fa-solid fa-upload" />
         </button>
         <p class="upload-file-text">A PDF File</p>
       </div>
+      <p v-if="uploadError" class="upload-error" role="alert">{{ uploadError }}</p>
       <p>Or</p>
       <TextComponent
         v-model="text"
@@ -64,8 +103,8 @@ function goToFlasher() {
       <button
         @click="goToFlasher"
         class="flasher-button"
-        :disabled="!hasText"
-      >Start Flasher
+        :disabled="!hasText || isSaving"
+      >{{ isSaving ? 'Saving…' : 'Start Flasher' }}
     </button>
     </div>
   </main>
@@ -140,6 +179,14 @@ p{
 }
 .upload-file button:active{
   background-color: rgba(153, 57, 46, 0.811);
+}
+.upload-file button:disabled{
+  cursor: wait;
+  opacity: 0.65;
+}
+.upload-error{
+  margin: 12px 0 0;
+  color: rgba(222, 57, 39, 1);
 }
 .upload-file p{
   display: flex;
